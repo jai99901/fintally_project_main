@@ -1,0 +1,1121 @@
+# ui.py - FIXED VERSION
+import tkinter as tk
+from tkinter import ttk, messagebox
+from datetime import datetime
+from config import STYLE_CONFIG, APP_CONFIG, ICON_CONFIG
+from database import DatabaseManager
+from auth import AuthManager
+from utils import DateUtils, ChartGenerator, ExportManager, Formatters
+
+class ModernUI:
+    """Modern UI component builder with black/blue theme"""
+    
+    @staticmethod
+    def create_button(parent, text, style="primary", command=None, icon=None, **kwargs):
+        style_configs = {
+            "primary": {
+                "bg": STYLE_CONFIG['primary'], 
+                "fg": STYLE_CONFIG['text_white'],
+                "hover_bg": STYLE_CONFIG['primary_hover'],
+                "active_bg": STYLE_CONFIG['primary_dark'],
+                "border": "transparent"
+            },
+            "secondary": {
+                "bg": STYLE_CONFIG['secondary'], 
+                "fg": STYLE_CONFIG['text_white'],
+                "hover_bg": "#0DA271",
+                "active_bg": STYLE_CONFIG['secondary_dark'],
+                "border": "transparent"
+            },
+            "accent": {
+                "bg": STYLE_CONFIG['accent'], 
+                "fg": STYLE_CONFIG['text_primary'],
+                "hover_bg": STYLE_CONFIG['accent_hover'],
+                "active_bg": STYLE_CONFIG['accent_dark'],
+                "border": "transparent"
+            },
+            "danger": {
+                "bg": STYLE_CONFIG['danger'], 
+                "fg": STYLE_CONFIG['text_white'],
+                "hover_bg": STYLE_CONFIG['danger_dark'],
+                "active_bg": "#B91C1C",
+                "border": "transparent"
+            },
+            "glass": {
+                "bg": STYLE_CONFIG['bg_secondary'],
+                "fg": STYLE_CONFIG['primary_light'],
+                "hover_bg": STYLE_CONFIG['bg_primary'],
+                "active_bg": "#1E293B",
+                "border": STYLE_CONFIG['primary']
+            },
+            "dark": {
+                "bg": STYLE_CONFIG['bg_primary'], 
+                "fg": STYLE_CONFIG['text_light'],
+                "hover_bg": STYLE_CONFIG['bg_secondary'],
+                "active_bg": "#0F172A",
+                "border": STYLE_CONFIG['border_dark']
+            }
+        }
+        
+        config = style_configs.get(style, style_configs["primary"])
+        
+        # Add icon to text if provided
+        display_text = f"{ICON_CONFIG.get(icon, '')} {text}" if icon else text
+        
+        # Create button with modern styling
+        btn = tk.Button(
+            parent,
+            text=display_text,
+            bg=config["bg"],
+            fg=config["fg"],
+            font=APP_CONFIG["medium_font_bold"],
+            bd=0,
+            cursor="hand2",
+            command=command,
+            padx=APP_CONFIG["padding_lg"],
+            pady=APP_CONFIG["padding_md"],
+            relief="flat",
+            activebackground=config["active_bg"],
+            activeforeground=config["fg"],
+            highlightthickness=0,
+            borderwidth=0
+        )
+        
+        # Add border if specified
+        if config["border"] != "transparent":
+            btn.configure(highlightbackground=config["border"], highlightthickness=1)
+        
+        # Add smooth hover effects
+        def on_enter(e):
+            if btn["state"] != "disabled":
+                btn.configure(bg=config["hover_bg"])
+        
+        def on_leave(e):
+            if btn["state"] != "disabled":
+                btn.configure(bg=config["bg"])
+        
+        btn.bind("<Enter>", on_enter)
+        btn.bind("<Leave>", on_leave)
+        
+        # Apply custom kwargs
+        if kwargs:
+            btn.configure(**kwargs)
+        
+        return btn
+    
+    @staticmethod
+    def create_card(parent, bg=STYLE_CONFIG['bg_card'], padding=APP_CONFIG["padding_lg"], 
+                   shadow=True, **kwargs):
+        """Create a modern card with solid colors"""
+        card = tk.Frame(parent, bg=parent["bg"], **kwargs)
+        
+        border_color = STYLE_CONFIG['border']
+        
+        # Create inner frame with border
+        inner = tk.Frame(card, bg=bg, highlightbackground=border_color, 
+                        highlightthickness=1)
+        inner.pack(fill="both", expand=True, padx=1, pady=1)
+        
+        # Content frame with padding
+        content = tk.Frame(inner, bg=bg)
+        content.pack(fill="both", expand=True, padx=padding, pady=padding)
+        
+        return card, content
+    
+    @staticmethod
+    def create_input(parent, label_text, entry_var=None, is_password=False, width=30, icon=None):
+        """Create modern input field with label"""
+        container = tk.Frame(parent, bg=parent["bg"])
+        
+        # Label with icon
+        label_frame = tk.Frame(container, bg=parent["bg"])
+        label_frame.pack(fill="x", pady=(0, APP_CONFIG["spacing_sm"]))
+        
+        if icon:
+            icon_label = tk.Label(label_frame, text=ICON_CONFIG.get(icon, ""), 
+                                 font=APP_CONFIG["medium_font"],
+                                 bg=parent["bg"], fg=STYLE_CONFIG['text_secondary'])
+            icon_label.pack(side="left", padx=(0, 5))
+        
+        label = tk.Label(label_frame, text=label_text, 
+                        font=APP_CONFIG["small_font_bold"],
+                        bg=parent["bg"], fg=STYLE_CONFIG['text_secondary'])
+        label.pack(side="left")
+        
+        # Input container with border
+        input_container = tk.Frame(container, bg=STYLE_CONFIG['border'])
+        input_container.pack(fill="x")
+        
+        # Entry field
+        entry = tk.Entry(input_container, 
+                        font=APP_CONFIG["medium_font"],
+                        bg=STYLE_CONFIG['bg_input'],
+                        fg=STYLE_CONFIG['text_primary'],
+                        bd=0,
+                        relief="flat",
+                        insertbackground=STYLE_CONFIG['primary'],
+                        width=width)
+        
+        if is_password:
+            entry.configure(show="•")
+        
+        if entry_var:
+            entry.configure(textvariable=entry_var)
+        
+        entry.pack(padx=1, pady=1, fill="x", ipady=10, ipadx=10)
+        
+        # Add focus effects
+        def on_focus_in(e):
+            input_container.configure(bg=STYLE_CONFIG['primary'])
+            entry.configure(bg="white")
+        
+        def on_focus_out(e):
+            input_container.configure(bg=STYLE_CONFIG['border'])
+            entry.configure(bg=STYLE_CONFIG['bg_input'])
+        
+        entry.bind("<FocusIn>", on_focus_in)
+        entry.bind("<FocusOut>", on_focus_out)
+        
+        return container, entry
+    
+    @staticmethod
+    def create_metric_card(parent, title, value, color, icon="📊", trend=None):
+        """Create a metric card for dashboard - FIXED VERSION"""
+        card, content = ModernUI.create_card(parent, padding=20)
+        
+        # Header with icon
+        header = tk.Frame(content, bg=content["bg"])
+        header.pack(fill="x", pady=(0, APP_CONFIG["spacing_md"]))
+        
+        icon_label = tk.Label(header, text=icon, 
+                             font=("Segoe UI", 20),
+                             bg=content["bg"], fg=color)
+        icon_label.pack(side="left", padx=(0, 10))
+        
+        title_label = tk.Label(header, text=title,
+                              font=APP_CONFIG["small_font_bold"],
+                              bg=content["bg"], fg=STYLE_CONFIG['text_secondary'])
+        title_label.pack(side="left")
+        
+        # Value label - store it separately so we can find it later
+        value_label = tk.Label(content, text=value,
+                              font=APP_CONFIG["title_font"],
+                              bg=content["bg"], fg=color)
+        value_label.pack(anchor="w", pady=(0, 5))
+        
+        return card, value_label
+
+class BasePage(tk.Frame):
+    """Base class for all pages"""
+    def __init__(self, parent, app):
+        super().__init__(parent, bg=STYLE_CONFIG['bg_primary'])
+        self.app = app
+        self.db = app.db
+        self.auth = app.auth
+
+class LoginPage(BasePage):
+    """Modern login page - FIXED VERSION"""
+    def __init__(self, parent, app):
+        super().__init__(parent, app)
+        self.build_interface()
+    
+    def build_interface(self):
+        # Main container with dark background
+        self.main_container = tk.Frame(self, bg=STYLE_CONFIG['bg_primary'])
+        self.main_container.pack(fill="both", expand=True)
+        
+        # Center content using grid
+        self.main_container.grid_rowconfigure(0, weight=1)
+        self.main_container.grid_columnconfigure(0, weight=1)
+        
+        # Main content frame
+        content_frame = tk.Frame(self.main_container, bg=STYLE_CONFIG['bg_primary'])
+        content_frame.grid(row=0, column=0, sticky="nsew")
+        
+        # Center the form in content frame
+        content_frame.grid_rowconfigure(0, weight=1)
+        content_frame.grid_rowconfigure(2, weight=1)
+        content_frame.grid_columnconfigure(0, weight=1)
+        content_frame.grid_columnconfigure(2, weight=1)
+        
+        # Login card
+        login_card, form_container = ModernUI.create_card(content_frame, padding=40)
+        login_card.grid(row=1, column=1, sticky="nsew")
+        
+        # Welcome text
+        welcome = tk.Label(form_container, text="Welcome Back", 
+                          font=("Segoe UI", 32, "bold"),
+                          bg=form_container["bg"], fg=STYLE_CONFIG['text_primary'])
+        welcome.pack(pady=(0, 10))
+        
+        subtitle = tk.Label(form_container, text="Sign in to continue", 
+                           font=APP_CONFIG["medium_font"],
+                           bg=form_container["bg"], fg=STYLE_CONFIG['text_secondary'])
+        subtitle.pack(pady=(0, 40))
+        
+        # Email input
+        email_container, self.email_entry = ModernUI.create_input(
+            form_container, "Email Address", icon="user"
+        )
+        email_container.pack(fill="x", pady=(0, 20))
+        
+        # Set default demo email
+        self.email_entry.insert(0, "demo@example.com")
+        
+        # Password input
+        password_container, self.password_entry = ModernUI.create_input(
+            form_container, "Password", is_password=True, icon="login"
+        )
+        password_container.pack(fill="x", pady=(0, 30))
+        
+        # Set default demo password
+        self.password_entry.insert(0, "demo123")
+        
+        # Login button
+        login_btn = ModernUI.create_button(form_container, "Sign In", "primary",
+                                          command=self.login, icon="login")
+        login_btn.pack(fill="x", pady=(0, 25))
+        
+        # Register link
+        register_frame = tk.Frame(form_container, bg=form_container["bg"])
+        register_frame.pack()
+        
+        register_label = tk.Label(register_frame, 
+                                 text="Don't have an account?",
+                                 font=APP_CONFIG["small_font"],
+                                 bg=form_container["bg"], fg=STYLE_CONFIG['text_secondary'])
+        register_label.pack(side="left", padx=(0, 5))
+        
+        register_link = tk.Label(register_frame, 
+                                text="Create Account",
+                                font=APP_CONFIG["small_font_bold"],
+                                bg=form_container["bg"], fg=STYLE_CONFIG['primary'],
+                                cursor="hand2")
+        register_link.pack(side="left")
+        register_link.bind("<Button-1>", lambda e: self.app.show_page("register"))
+        
+        # Demo credentials card
+        demo_card, demo_content = ModernUI.create_card(form_container, padding=15)
+        demo_card.pack(fill="x", pady=(30, 0))
+        
+        demo_text = tk.Label(demo_content, 
+                            text=f"{ICON_CONFIG['info']} Demo: demo@example.com / demo123", 
+                            font=APP_CONFIG["small_font"],
+                            bg=demo_content["bg"], 
+                            fg=STYLE_CONFIG['text_secondary'],
+                            justify="left")
+        demo_text.pack(padx=10, pady=10)
+    
+    def login(self):
+        """Handle login"""
+        email = self.email_entry.get().strip()
+        password = self.password_entry.get()
+        
+        if not email or not password:
+            messagebox.showwarning("Missing Fields", 
+                                 "Please enter both email and password")
+            return
+        
+        success, message, user_data = self.auth.login(email, password)
+        if success:
+            self.app.current_user = user_data
+            self.app.show_page("dashboard")
+            # Clear password field for security
+            self.password_entry.delete(0, tk.END)
+        else:
+            messagebox.showerror("Login Failed", message)
+
+class RegisterPage(BasePage):
+    """Modern registration page"""
+    def __init__(self, parent, app):
+        super().__init__(parent, app)
+        self.build_interface()
+    
+    def build_interface(self):
+        # Main container
+        main_container = tk.Frame(self, bg=STYLE_CONFIG['bg_primary'])
+        main_container.pack(fill="both", expand=True)
+        
+        # Center the registration form
+        main_container.grid_rowconfigure(0, weight=1)
+        main_container.grid_rowconfigure(2, weight=1)
+        main_container.grid_columnconfigure(0, weight=1)
+        main_container.grid_columnconfigure(2, weight=1)
+        
+        # Registration card
+        reg_card, form_container = ModernUI.create_card(main_container, padding=40)
+        reg_card.grid(row=1, column=1, sticky="nsew", ipadx=50)
+        
+        # Back button
+        back_btn = tk.Button(form_container, text="← Back to Login",
+                            font=APP_CONFIG["small_font"],
+                            bg=form_container["bg"], 
+                            fg=STYLE_CONFIG['primary'],
+                            bd=0, cursor="hand2",
+                            command=lambda: self.app.show_page("login"))
+        back_btn.pack(anchor="w", pady=(0, 20))
+        
+        # Title
+        title = tk.Label(form_container, text="Create Account", 
+                        font=("Segoe UI", 28, "bold"),
+                        bg=form_container["bg"], fg=STYLE_CONFIG['text_primary'])
+        title.pack(pady=(0, 10))
+        
+        subtitle = tk.Label(form_container, text="Join FinTally today", 
+                           font=APP_CONFIG["medium_font"],
+                           bg=form_container["bg"], fg=STYLE_CONFIG['text_secondary'])
+        subtitle.pack(pady=(0, 30))
+        
+        # Name input
+        name_container, self.name_entry = ModernUI.create_input(
+            form_container, "Full Name", icon="user"
+        )
+        name_container.pack(fill="x", pady=(0, 20))
+        
+        # Email input
+        email_container, self.email_entry = ModernUI.create_input(
+            form_container, "Email Address", icon="user"
+        )
+        email_container.pack(fill="x", pady=(0, 20))
+        
+        # Password input
+        password_container, self.password_entry = ModernUI.create_input(
+            form_container, "Password", is_password=True, icon="login"
+        )
+        password_container.pack(fill="x", pady=(0, 30))
+        
+        # Terms checkbox
+        self.terms_var = tk.BooleanVar(value=False)
+        terms_check = tk.Checkbutton(form_container, 
+                                    text="I agree to the Terms & Conditions",
+                                    variable=self.terms_var,
+                                    font=APP_CONFIG["small_font"],
+                                    bg=form_container["bg"], 
+                                    fg=STYLE_CONFIG['text_secondary'],
+                                    selectcolor=STYLE_CONFIG['bg_primary'],
+                                    activebackground=form_container["bg"],
+                                    activeforeground=STYLE_CONFIG['text_secondary'])
+        terms_check.pack(anchor="w", pady=(0, 25))
+        
+        # Register button
+        register_btn = ModernUI.create_button(form_container, "Create Account", "secondary",
+                                             command=self.register, icon="add")
+        register_btn.pack(fill="x")
+    
+    def register(self):
+        """Handle registration"""
+        name = self.name_entry.get().strip()
+        email = self.email_entry.get().strip()
+        password = self.password_entry.get()
+        
+        if not all([name, email, password]):
+            messagebox.showwarning("Missing Fields", 
+                                 "Please fill in all fields")
+            return
+        
+        if not self.terms_var.get():
+            messagebox.showwarning("Terms Required", 
+                                 "Please agree to the Terms & Conditions")
+            return
+        
+        success, message = self.auth.register(name, email, password)
+        if success:
+            messagebox.showinfo("Success", "Account created successfully!")
+            self.app.show_page("login")
+        else:
+            messagebox.showerror("Registration Failed", message)
+
+class DashboardPage(BasePage):
+    """Modern dashboard with black/blue theme - FIXED VERSION"""
+    def __init__(self, parent, app):
+        super().__init__(parent, app)
+        self.selected_year = datetime.now().year
+        self.selected_month = datetime.now().month
+        self.selected_expense_id = None
+        self.chart_generator = None
+        # Don't build interface here - let it build when shown
+        self.is_built = False
+    
+    def build_interface(self):
+        """Build the dashboard interface"""
+        if self.is_built:
+            return
+            
+        # Main container
+        self.main_container = tk.Frame(self, bg=STYLE_CONFIG['bg_primary'])
+        self.main_container.pack(fill="both", expand=True)
+        
+        # Configure grid for sidebar and main content
+        self.main_container.grid_columnconfigure(1, weight=1)
+        self.main_container.grid_rowconfigure(0, weight=1)
+        
+        # Sidebar
+        self.build_sidebar()
+        
+        # Main content area
+        self.content_area = tk.Frame(self.main_container, bg=STYLE_CONFIG['bg_body'])
+        self.content_area.grid(row=0, column=1, sticky="nsew")
+        
+        # Configure content area grid
+        self.content_area.grid_columnconfigure(0, weight=1)
+        self.content_area.grid_rowconfigure(1, weight=1)
+        
+        # Top navbar
+        self.build_navbar()
+        
+        # Dashboard content
+        self.build_dashboard()
+        
+        self.is_built = True
+    
+    def build_sidebar(self):
+        """Build modern sidebar"""
+        sidebar = tk.Frame(self.main_container, bg=STYLE_CONFIG['bg_primary'], width=250)
+        sidebar.grid(row=0, column=0, sticky="nsew")
+        
+        # Logo section
+        logo_frame = tk.Frame(sidebar, bg=STYLE_CONFIG['bg_primary'], height=100)
+        logo_frame.pack(fill="x", pady=(10, 20))
+        logo_frame.pack_propagate(False)
+        
+        logo_content = tk.Frame(logo_frame, bg=STYLE_CONFIG['bg_primary'])
+        logo_content.place(relx=0.5, rely=0.5, anchor="center")
+        
+        logo_icon = tk.Label(logo_content, text="💰", 
+                            font=("Segoe UI", 28),
+                            bg=STYLE_CONFIG['bg_primary'], fg=STYLE_CONFIG['primary_light'])
+        logo_icon.pack(side="left", padx=(0, 10))
+        
+        brand_name = tk.Label(logo_content, text="FinTally", 
+                             font=("Segoe UI", 20, "bold"),
+                             bg=STYLE_CONFIG['bg_primary'], fg=STYLE_CONFIG['text_white'])
+        brand_name.pack(side="left")
+        
+        # Navigation items
+        nav_frame = tk.Frame(sidebar, bg=STYLE_CONFIG['bg_primary'])
+        nav_frame.pack(fill="x", padx=20)
+        
+        nav_items = [
+            ("dashboard", "Dashboard", self.show_dashboard),
+            ("income", "Income", self.show_income),
+            ("expenses", "Expenses", self.show_expenses),
+            ("analytics", "Analytics", self.show_analytics),
+            ("categories", "Categories", self.show_categories),
+            ("reports", "Reports", self.show_reports),
+        ]
+        
+        for icon_key, text, command in nav_items:
+            btn_frame = tk.Frame(nav_frame, bg=STYLE_CONFIG['bg_primary'])
+            btn_frame.pack(fill="x", pady=2)
+            
+            btn = tk.Button(btn_frame, 
+                          text=f"  {ICON_CONFIG[icon_key]}  {text}",
+                          font=APP_CONFIG["medium_font"],
+                          bg=STYLE_CONFIG['bg_primary'],
+                          fg=STYLE_CONFIG['text_light'],
+                          bd=0,
+                          anchor="w",
+                          command=command,
+                          padx=15,
+                          pady=12,
+                          cursor="hand2")
+            btn.pack(fill="x")
+            
+            # Hover effect
+            def make_hover(button, default_bg, default_fg):
+                def on_enter(e):
+                    button.configure(bg=STYLE_CONFIG['bg_secondary'], 
+                                   fg=STYLE_CONFIG['text_white'])
+                def on_leave(e):
+                    button.configure(bg=default_bg, fg=default_fg)
+                button.bind("<Enter>", on_enter)
+                button.bind("<Leave>", on_leave)
+            
+            make_hover(btn, STYLE_CONFIG['bg_primary'], STYLE_CONFIG['text_light'])
+            
+            # Highlight dashboard button
+            if text == "Dashboard":
+                btn.configure(bg=STYLE_CONFIG['bg_secondary'], 
+                            fg=STYLE_CONFIG['text_white'])
+        
+        # Settings at bottom
+        settings_frame = tk.Frame(nav_frame, bg=STYLE_CONFIG['bg_primary'])
+        settings_frame.pack(fill="x", pady=(20, 0))
+        
+        settings_btn = tk.Button(settings_frame, 
+                               text=f"  {ICON_CONFIG['settings']}  Settings",
+                               font=APP_CONFIG["medium_font"],
+                               bg=STYLE_CONFIG['bg_primary'],
+                               fg=STYLE_CONFIG['text_light'],
+                               bd=0,
+                               anchor="w",
+                               command=self.show_settings,
+                               padx=15,
+                               pady=12,
+                               cursor="hand2")
+        settings_btn.pack(fill="x")
+        
+        def settings_hover(button):
+            def on_enter(e):
+                button.configure(bg=STYLE_CONFIG['bg_secondary'], 
+                               fg=STYLE_CONFIG['text_white'])
+            def on_leave(e):
+                button.configure(bg=STYLE_CONFIG['bg_primary'], 
+                               fg=STYLE_CONFIG['text_light'])
+            button.bind("<Enter>", on_enter)
+            button.bind("<Leave>", on_leave)
+        
+        settings_hover(settings_btn)
+    
+    def build_navbar(self):
+        """Build top navbar"""
+        navbar = tk.Frame(self.content_area, bg=STYLE_CONFIG['bg_primary'], height=70)
+        navbar.grid(row=0, column=0, sticky="ew")
+        navbar.grid_propagate(False)
+        
+        # Configure navbar grid
+        navbar.grid_columnconfigure(1, weight=1)
+        
+        # Left side - Greeting
+        greeting_frame = tk.Frame(navbar, bg=STYLE_CONFIG['bg_primary'])
+        greeting_frame.grid(row=0, column=0, sticky="w", padx=30, pady=20)
+        
+        self.greeting_label = tk.Label(greeting_frame,
+                                      text="👋 Welcome back!",
+                                      font=APP_CONFIG["heading_font"],
+                                      bg=STYLE_CONFIG['bg_primary'], 
+                                      fg=STYLE_CONFIG['text_white'])
+        self.greeting_label.pack()
+        
+        # Right side - Date and actions
+        actions_frame = tk.Frame(navbar, bg=STYLE_CONFIG['bg_primary'])
+        actions_frame.grid(row=0, column=1, sticky="e", padx=30, pady=20)
+        
+        # Date display
+        date_frame = tk.Frame(actions_frame, bg=STYLE_CONFIG['bg_primary'])
+        date_frame.pack(side="left", padx=(0, 20))
+        
+        date_icon = tk.Label(date_frame, text="📅",
+                            font=APP_CONFIG["medium_font"],
+                            bg=STYLE_CONFIG['bg_primary'], 
+                            fg=STYLE_CONFIG['text_light'])
+        date_icon.pack(side="left", padx=(0, 5))
+        
+        self.date_label = tk.Label(date_frame,
+                                  text=datetime.now().strftime("%d %b, %Y"),
+                                  font=APP_CONFIG["medium_font"],
+                                  bg=STYLE_CONFIG['bg_primary'], 
+                                  fg=STYLE_CONFIG['text_white'])
+        self.date_label.pack(side="left")
+        
+        # Add Expense button
+        add_btn = ModernUI.create_button(actions_frame, "Add Expense", "primary",
+                                        command=self.show_add_expense, icon="add",
+                                        padx=15, pady=8)
+        add_btn.pack(side="left")
+        
+        # Logout button
+        logout_btn = ModernUI.create_button(actions_frame, "Logout", "danger",
+                                           command=self.logout, icon="logout",
+                                           padx=15, pady=8)
+        logout_btn.pack(side="left", padx=(10, 0))
+    
+    def build_dashboard(self):
+        """Build main dashboard content"""
+        # Content container
+        content_container = tk.Frame(self.content_area, bg=STYLE_CONFIG['bg_body'])
+        content_container.grid(row=1, column=0, sticky="nsew", padx=20, pady=20)
+        
+        # Configure grid
+        content_container.grid_columnconfigure(0, weight=1)
+        content_container.grid_rowconfigure(2, weight=1)
+        
+        # Welcome card
+        welcome_card, welcome_content = ModernUI.create_card(content_container, padding=25)
+        welcome_card.grid(row=0, column=0, sticky="ew", pady=(0, 20))
+        
+        welcome_text = tk.Label(welcome_content, 
+                               text="📊 Financial Overview",
+                               font=APP_CONFIG["title_font"],
+                               bg=welcome_content["bg"], 
+                               fg=STYLE_CONFIG['text_primary'])
+        welcome_text.pack(anchor="w", pady=(0, 10))
+        
+        period_text = tk.Label(welcome_content, 
+                              text=f"{DateUtils.get_month_name(self.selected_month)} {self.selected_year}",
+                              font=APP_CONFIG["medium_font"],
+                              bg=welcome_content["bg"], 
+                              fg=STYLE_CONFIG['text_secondary'])
+        period_text.pack(anchor="w")
+        
+        # Metrics row
+        self.build_metrics_row(content_container)
+        
+        # Charts and tables row
+        self.build_charts_tables_row(content_container)
+        
+        # Recent transactions
+        self.build_recent_transactions(content_container)
+    
+def build_metrics_row(self, parent):
+    """Build financial metrics cards - FIXED VERSION"""
+    metrics_frame = tk.Frame(parent, bg=STYLE_CONFIG['bg_body'])
+    metrics_frame.grid(row=1, column=0, sticky="ew", pady=(0, 20))
+    
+    # Configure grid for metrics
+    for i in range(4):
+        metrics_frame.grid_columnconfigure(i, weight=1, uniform="metric")
+    
+    metrics = [
+        ("income", "Monthly Income", "salary_label", STYLE_CONFIG['secondary']),
+        ("expenses", "Total Expenses", "expense_label", STYLE_CONFIG['danger']),
+        ("savings", "Current Balance", "balance_label", STYLE_CONFIG['primary']),
+        ("investment", "Savings Rate", "savings_label", STYLE_CONFIG['success'])
+    ]
+    
+    for i, (icon, title, attr_name, color) in enumerate(metrics):
+        # Create the card manually to avoid the winfo_children() issue
+        card = tk.Frame(metrics_frame, bg="white", 
+                       highlightbackground=STYLE_CONFIG['border'],
+                       highlightthickness=1)
+        card.grid(row=0, column=i, sticky="nsew", padx=(0, 15) if i < 3 else 0)
+        
+        # Card content
+        content = tk.Frame(card, bg="white")
+        content.pack(fill="both", expand=True, padx=20, pady=20)
+        
+        # Header with icon
+        header = tk.Frame(content, bg="white")
+        header.pack(fill="x", pady=(0, 10))
+        
+        icon_label = tk.Label(header, text=ICON_CONFIG.get(icon, "📊"), 
+                             font=("Segoe UI", 16),
+                             bg="white", fg=color)
+        icon_label.pack(side="left", padx=(0, 10))
+        
+        title_label = tk.Label(header, text=title,
+                              font=APP_CONFIG["small_font_bold"],
+                              bg="white", fg=STYLE_CONFIG['text_secondary'])
+        title_label.pack(side="left")
+        
+        # Value label
+        value_label = tk.Label(content, text="₹0.00",
+                              font=APP_CONFIG["title_font"],
+                              bg="white", fg=color)
+        value_label.pack(anchor="w")
+        
+        # Store reference
+        setattr(self, attr_name, value_label)
+    
+    def build_charts_tables_row(self, parent):
+        """Build row with charts and expense form"""
+        charts_row = tk.Frame(parent, bg=STYLE_CONFIG['bg_body'])
+        charts_row.grid(row=2, column=0, sticky="nsew")
+        
+        # Configure grid for charts row
+        charts_row.grid_columnconfigure(0, weight=3)  # Chart takes 3 parts
+        charts_row.grid_columnconfigure(1, weight=1)  # Quick add takes 1 part
+        charts_row.grid_rowconfigure(0, weight=1)
+        
+        # Left column - Chart
+        left_column = tk.Frame(charts_row, bg=STYLE_CONFIG['bg_body'])
+        left_column.grid(row=0, column=0, sticky="nsew", padx=(0, 15))
+        
+        chart_card, chart_content = ModernUI.create_card(left_column, padding=20)
+        chart_card.pack(fill="both", expand=True)
+        
+        # Chart header
+        chart_header = tk.Frame(chart_content, bg=chart_content["bg"])
+        chart_header.pack(fill="x", pady=(0, 20))
+        
+        tk.Label(chart_header, text="📈 Expense Distribution",
+                font=APP_CONFIG["heading_font"],
+                bg=chart_content["bg"]).pack(side="left")
+        
+        # Chart display
+        self.chart_display = tk.Frame(chart_content, bg="#f8fafc", height=300)
+        self.chart_display.pack(fill="both", expand=True)
+        
+        # Placeholder for chart
+        chart_placeholder = tk.Label(self.chart_display, 
+                                   text="📊 Chart will appear here\n\nConfigure chart type in settings",
+                                   font=APP_CONFIG["medium_font"],
+                                   bg="#f8fafc",
+                                   fg=STYLE_CONFIG['text_secondary'])
+        chart_placeholder.pack(expand=True)
+        
+        # Right column - Quick Add
+        right_column = tk.Frame(charts_row, bg=STYLE_CONFIG['bg_body'])
+        right_column.grid(row=0, column=1, sticky="nsew")
+        
+        # Quick Add card
+        quick_card, quick_content = ModernUI.create_card(right_column, padding=20)
+        quick_card.pack(fill="both", expand=True)
+        
+        tk.Label(quick_content, text="➕ Quick Add Expense",
+                font=APP_CONFIG["heading_font"],
+                bg=quick_content["bg"]).pack(anchor="w", pady=(0, 20))
+        
+        # Quick form
+        amount_frame = tk.Frame(quick_content, bg=quick_content["bg"])
+        amount_frame.pack(fill="x", pady=(0, 15))
+        
+        tk.Label(amount_frame, text="Amount (₹)", 
+                font=APP_CONFIG["small_font_bold"],
+                bg=quick_content["bg"]).pack(anchor="w", pady=(0, 5))
+        
+        self.quick_amount = tk.Entry(amount_frame, font=APP_CONFIG["medium_font"],
+                                    bg=STYLE_CONFIG['bg_input'], bd=0)
+        self.quick_amount.pack(fill="x", ipady=8)
+        
+        category_frame = tk.Frame(quick_content, bg=quick_content["bg"])
+        category_frame.pack(fill="x", pady=(0, 20))
+        
+        tk.Label(category_frame, text="Category", 
+                font=APP_CONFIG["small_font_bold"],
+                bg=quick_content["bg"]).pack(anchor="w", pady=(0, 5))
+        
+        self.quick_category = ttk.Combobox(category_frame, 
+                                          font=APP_CONFIG["medium_font"],
+                                          state="readonly")
+        self.quick_category.pack(fill="x", ipady=8)
+        
+        add_btn = ModernUI.create_button(quick_content, "Add Expense", "primary",
+                                        command=self.quick_add_expense)
+        add_btn.pack(fill="x", pady=(10, 0))
+    
+    def build_recent_transactions(self, parent):
+        """Build recent transactions table"""
+        trans_frame = tk.Frame(parent, bg=STYLE_CONFIG['bg_body'])
+        trans_frame.grid(row=3, column=0, sticky="ew", pady=(20, 0))
+        
+        trans_card, trans_content = ModernUI.create_card(trans_frame, padding=20)
+        trans_card.pack(fill="both", expand=True)
+        
+        # Header
+        header = tk.Frame(trans_content, bg=trans_content["bg"])
+        header.pack(fill="x", pady=(0, 20))
+        
+        tk.Label(header, text="📋 Recent Transactions",
+                font=APP_CONFIG["heading_font"],
+                bg=trans_content["bg"]).pack(side="left")
+        
+        # Create treeview
+        columns = ("date", "category", "amount", "note")
+        self.expense_tree = ttk.Treeview(trans_content, columns=columns, 
+                                        show="headings", height=6)
+        
+        # Configure columns
+        column_config = [
+            ("date", "Date", 100),
+            ("category", "Category", 120),
+            ("amount", "Amount", 100),
+            ("note", "Description", 200)
+        ]
+        
+        for col_id, heading, width in column_config:
+            self.expense_tree.heading(col_id, text=heading)
+            self.expense_tree.column(col_id, width=width, anchor="center")
+        
+        # Add scrollbar
+        scrollbar = ttk.Scrollbar(trans_content, orient="vertical",
+                                 command=self.expense_tree.yview)
+        self.expense_tree.configure(yscrollcommand=scrollbar.set)
+        
+        # Grid layout
+        self.expense_tree.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        
+        # Bind selection
+        self.expense_tree.bind("<<TreeviewSelect>>", self.on_row_select)
+    
+    def refresh_data(self):
+        """Refresh all dashboard data"""
+        # Build interface if not built yet
+        if not self.is_built:
+            self.build_interface()
+        
+        if not self.app.current_user:
+            return
+        
+        user_data = self.app.current_user
+        
+        # Update greeting with time-based message
+        hour = datetime.now().hour
+        if hour < 12:
+            greeting = "🌅 Good Morning"
+        elif hour < 18:
+            greeting = "☀️ Good Afternoon"
+        else:
+            greeting = "🌙 Good Evening"
+        
+        self.greeting_label.config(text=f"{greeting}, {user_data['name'].split()[0]}!")
+        
+        # Update date
+        self.date_label.config(text=datetime.now().strftime("%d %b, %Y"))
+        
+        # Load categories
+        self.load_categories()
+        
+        # Load and update all data
+        self.load_expenses()
+        self.update_metrics()
+    
+    def load_categories(self):
+        """Load categories"""
+        categories = self.db.get_categories()
+        
+        # Update category combobox
+        if hasattr(self, 'quick_category'):
+            self.quick_category['values'] = categories
+            if categories:
+                self.quick_category.set(categories[0])
+    
+    def load_expenses(self):
+        """Load expenses into table"""
+        if not hasattr(self, 'expense_tree'):
+            return
+        
+        # Clear existing items
+        for item in self.expense_tree.get_children():
+            self.expense_tree.delete(item)
+        
+        if not self.app.current_user:
+            return
+        
+        user_id = self.app.current_user['user_id']
+        expenses = self.db.get_expenses(user_id, self.selected_year, self.selected_month)
+        
+        # Show only last 10 transactions
+        recent_expenses = expenses[-10:] if len(expenses) > 10 else expenses
+        
+        for expense in recent_expenses:
+            self.expense_tree.insert("", "end", values=(
+                DateUtils.format_date(expense['date']),
+                expense['category'],
+                Formatters.format_currency(float(expense['amount'])),
+                Formatters.truncate_text(expense.get('note', ''), 30)
+            ))
+    
+    def update_metrics(self):
+        """Update financial metrics"""
+        if not self.app.current_user:
+            return
+        
+        user_id = self.app.current_user['user_id']
+        month_key = f"{self.selected_year}-{self.selected_month:02d}"
+        
+        # Get salary
+        salary = self.db.get_salary(user_id, month_key)
+        
+        # Get total expenses
+        total_expenses = self.db.get_total_expenses(user_id, self.selected_year, self.selected_month)
+        
+        # Calculate balance and savings rate
+        balance = salary - total_expenses
+        savings_rate = ((salary - total_expenses) / salary * 100) if salary > 0 else 0
+        
+        # Update labels
+        self.salary_label.config(text=Formatters.format_currency(salary))
+        self.expense_label.config(text=Formatters.format_currency(total_expenses))
+        
+        # Balance with color coding
+        balance_color = STYLE_CONFIG['primary'] if balance >= 0 else STYLE_CONFIG['danger']
+        self.balance_label.config(text=Formatters.format_currency(balance), fg=balance_color)
+        
+        # Savings rate
+        savings_color = STYLE_CONFIG['success'] if savings_rate >= 0 else STYLE_CONFIG['danger']
+        self.savings_label.config(text=f"{savings_rate:.1f}%", fg=savings_color)
+    
+    def quick_add_expense(self):
+        """Quick add expense from dashboard"""
+        try:
+            amount = float(self.quick_amount.get())
+        except ValueError:
+            messagebox.showerror("Invalid Amount", "Please enter a valid amount")
+            return
+        
+        category = self.quick_category.get()
+        
+        if not category:
+            messagebox.showwarning("Missing Field", "Please select a category")
+            return
+        
+        user_id = self.app.current_user['user_id']
+        date = datetime.now().strftime("%Y-%m-%d")
+        
+        success, _ = self.db.add_expense(user_id, category, amount, date, "Quick expense")
+        
+        if success:
+            self.quick_amount.delete(0, 'end')
+            self.refresh_data()
+            messagebox.showinfo("Success", "Expense added successfully!")
+    
+    def on_row_select(self, event):
+        """Handle table row selection"""
+        selection = self.expense_tree.selection()
+        if selection:
+            pass  # For future implementation
+    
+    # Navigation methods
+    def show_dashboard(self):
+        """Show dashboard (already here)"""
+        pass
+    
+    def show_income(self):
+        """Show income page"""
+        messagebox.showinfo("Income", "Income management coming soon!")
+    
+    def show_expenses(self):
+        """Show expenses page"""
+        messagebox.showinfo("Expenses", "Expense management coming soon!")
+    
+    def show_analytics(self):
+        """Show analytics"""
+        messagebox.showinfo("Analytics", "Advanced analytics coming soon!")
+    
+    def show_categories(self):
+        """Show categories"""
+        messagebox.showinfo("Categories", "Category management coming soon!")
+    
+    def show_reports(self):
+        """Show reports"""
+        messagebox.showinfo("Reports", "Report generation coming soon!")
+    
+    def show_settings(self):
+        """Show settings"""
+        messagebox.showinfo("Settings", "Application settings coming soon!")
+    
+    def show_add_expense(self):
+        """Show add expense dialog"""
+        # Placeholder - would open a modal or switch to expenses tab
+        messagebox.showinfo("Add Expense", "Add expense functionality coming soon!")
+    
+    def logout(self):
+        """Handle logout"""
+        if messagebox.askyesno("Confirm Logout", "Are you sure you want to logout?"):
+            self.app.current_user = None
+            self.app.show_page("login")
+
+class FinTallyApp:
+    """Main application class - FIXED VERSION"""
+    def __init__(self):
+        # Initialize database
+        self.db = DatabaseManager()
+        self.db.initialize_database()
+        
+        # Initialize authentication
+        self.auth = AuthManager(self.db)
+        self.auth.initialize_demo_user()
+        
+        # Current user
+        self.current_user = None
+        
+        # Create main window
+        self.root = tk.Tk()
+        self.root.title(f"{APP_CONFIG['name']} v{APP_CONFIG['version']} - Personal Finance Manager")
+        self.root.geometry(f"{APP_CONFIG['default_width']}x{APP_CONFIG['default_height']}")
+        self.root.minsize(APP_CONFIG['min_width'], APP_CONFIG['min_height'])
+        
+        # Set window icon
+        try:
+            self.root.iconbitmap('icon.ico')
+        except:
+            pass
+        
+        # Configure ttk styles
+        self.configure_styles()
+        
+        # Create container for pages
+        self.container = tk.Frame(self.root, bg=STYLE_CONFIG['bg_primary'])
+        self.container.pack(fill="both", expand=True)
+        
+        # Initialize pages
+        self.pages = {}
+        self._init_pages()
+        
+        # Show login page
+        self.show_page("login")
+        
+        # Center window
+        self.center_window()
+    
+    def configure_styles(self):
+        """Configure ttk styles for dark theme"""
+        style = ttk.Style()
+        
+        # Configure treeview
+        style.theme_use('clam')
+        
+        style.configure("Treeview",
+                       font=APP_CONFIG["default_font"],
+                       rowheight=35,
+                       background=STYLE_CONFIG['bg_input'],
+                       fieldbackground=STYLE_CONFIG['bg_input'],
+                       foreground=STYLE_CONFIG['text_primary'])
+        
+        style.configure("Treeview.Heading",
+                       font=APP_CONFIG["small_font_bold"],
+                       background=STYLE_CONFIG['bg_primary'],
+                       foreground=STYLE_CONFIG['text_white'],
+                       relief="flat",
+                       padding=10)
+        
+        style.map("Treeview.Heading",
+                 background=[('active', STYLE_CONFIG['bg_secondary'])])
+        
+        # Configure combobox
+        style.configure("TCombobox",
+                       fieldbackground=STYLE_CONFIG['bg_input'],
+                       background=STYLE_CONFIG['bg_input'],
+                       foreground=STYLE_CONFIG['text_primary'],
+                       arrowcolor=STYLE_CONFIG['text_secondary'])
+    
+    def center_window(self):
+        """Center the window on screen"""
+        self.root.update_idletasks()
+        width = self.root.winfo_width()
+        height = self.root.winfo_height()
+        x = (self.root.winfo_screenwidth() // 2) - (width // 2)
+        y = (self.root.winfo_screenheight() // 2) - (height // 2)
+        self.root.geometry(f'{width}x{height}+{x}+{y}')
+    
+    def _init_pages(self):
+        """Initialize all pages"""
+        page_classes = {
+            "login": LoginPage,
+            "register": RegisterPage,
+            "dashboard": DashboardPage
+        }
+        
+        for name, PageClass in page_classes.items():
+            # Only build login page immediately
+            if name == "dashboard":
+                # Create dashboard page but don't build interface yet
+                page = PageClass(self.container, self)
+            else:
+                page = PageClass(self.container, self)
+            self.pages[name] = page
+            page.grid(row=0, column=0, sticky="nsew")
+        
+        # Make sure container expands
+        self.container.grid_rowconfigure(0, weight=1)
+        self.container.grid_columnconfigure(0, weight=1)
+    
+    def show_page(self, page_name):
+        """Show specific page"""
+        if page_name in self.pages:
+            page = self.pages[page_name]
+            page.tkraise()
+            
+            # Refresh dashboard if needed
+            if page_name == "dashboard":
+                page.refresh_data()
+    
+    def run(self):
+        """Run the application"""
+        self.root.mainloop()
+
+if __name__ == "__main__":
+    app = FinTallyApp()
+    app.run()

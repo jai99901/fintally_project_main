@@ -1,0 +1,22 @@
+{
+  "salary": 50000.0,
+  "transactions": [
+    {
+      "date": "2026-01-22",
+      "category": "Food & Dining",
+      "amount": 6000.0,
+      "description": "milk"
+    }
+  ],
+  "categories": {
+    "Food & Dining": "#FF6B6B",
+    "Transportation": "#4ECDC4",
+    "Shopping": "#FFD166",
+    "Entertainment": "#06D6A0",
+    "Bills & Utilities": "#118AB2",
+    "Healthcare": "#EF476F",
+    "Education": "#7209B7",
+    "Others": "#8A8A8A"
+  },
+  "dark_mode": false
+}
